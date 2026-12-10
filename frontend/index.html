@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en" class="scroll-smooth">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Lost &amp; Found Detective — AI campus recovery</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🔍</text></svg>"/>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>tailwind.config={darkMode:'class'}</script>
+<style>.confbar{height:10px;border-radius:99px;background:#e5e7eb;overflow:hidden}.confbar>div{height:100%;background:linear-gradient(90deg,#f59e0b,#22c55e)}#map{height:260px;border-radius:16px;z-index:0}mark{background:#fde68a;padding:0 2px;border-radius:3px}</style>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen">
+<header class="sticky top-0 z-40 backdrop-blur bg-white/80 dark:bg-slate-900/80 border-b dark:border-slate-800">
+ <div class="max-w-6xl mx-auto px-4 py-3 flex items-center gap-3">
+  <div class="text-2xl">🔍</div>
+  <div class="font-extrabold text-lg leading-none">Lost &amp; Found <span class="text-emerald-500">Detective</span><span id="demoBadge" class="hidden ml-2 align-middle text-[10px] px-2 py-0.5 rounded-full bg-amber-400 text-slate-900 font-bold">DEMO MODE · MOCK AI</span><div class="text-[11px] font-normal text-slate-500">AI multi-agent campus recovery</div></div>
+  <nav class="ml-auto hidden sm:flex gap-4 text-sm font-medium"><a href="#browse">Browse</a><a href="#report">Report</a><a href="#admin">Security Desk</a><a href="#timeline">Agents</a></nav>
+  <button id="themeBtn" class="ml-2 px-3 py-1.5 rounded-full bg-slate-200 dark:bg-slate-800 text-sm">🌙 Dark</button>
+ </div>
+</header>
+
+<main class="max-w-6xl mx-auto px-4 py-6 space-y-10">
+ <!-- HERO -->
+ <section class="text-center space-y-4">
+  <h1 class="text-3xl sm:text-5xl font-black">Lost something?<br/><span class="text-emerald-500">Our agents will hunt it down.</span></h1>
+  <p class="text-slate-500 max-w-xl mx-auto text-sm sm:text-base">Vision, Matching, Verification, Notification &amp; Recovery agents collaborate in real time — scored matches, private ownership checks, and a safe handover code.</p>
+  <div class="grid sm:grid-cols-2 gap-3 max-w-2xl mx-auto">
+   <button onclick="setKind('lost');document.getElementById('report').scrollIntoView({behavior:'smooth'})" class="p-5 rounded-2xl bg-rose-500 text-white font-bold text-lg shadow hover:scale-[1.02] transition">😢 I lost something</button>
+   <button onclick="setKind('found');document.getElementById('report').scrollIntoView({behavior:'smooth'})" class="p-5 rounded-2xl bg-emerald-500 text-white font-bold text-lg shadow hover:scale-[1.02] transition">😊 I found something</button>
+  </div>
+  <button id="demoBtn" class="px-6 py-3 rounded-full bg-slate-900 dark:bg-white dark:text-slate-900 text-white font-bold">▶ Demo Mode — full flow in &lt;2 min</button>
+  <div id="demoSteps" class="hidden text-left max-w-2xl mx-auto bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-2xl p-4 text-sm space-y-1"></div>
+  <div id="health" class="text-xs text-slate-400"></div>
+ </section>
+
+ <!-- BROWSE -->
+ <section id="browse" class="space-y-3">
+  <div class="flex flex-wrap items-end gap-2"><h2 class="text-2xl font-extrabold">Campus board</h2><span id="count" class="text-sm text-slate-400"></span>
+   <div class="ml-auto flex gap-2 flex-wrap">
+    <select id="fKind" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border dark:border-slate-700 text-sm"><option value="">All</option><option value="lost">Lost</option><option value="found">Found</option></select>
+    <input id="fQ" placeholder="Search items…" class="px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border dark:border-slate-700 text-sm"/>
+    <button onclick="loadItems()" class="px-4 py-2 rounded-xl bg-emerald-500 text-white text-sm font-bold">Search</button>
+   </div></div>
+  <div id="grid" class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+  <div id="empty" class="hidden text-center py-10 text-slate-400">No items match. Try clearing filters — or report it below so agents can watch for it.</div>
+ </section>
+
+ <!-- MATCH DETAIL -->
+ <section id="matchSection" class="hidden space-y-3">
+  <h2 class="text-2xl font-extrabold">Match comparison</h2>
+  <div id="matchDetail"></div>
+ </section>
+
+ <!-- REPORT -->
+ <section id="report" class="bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-3xl p-5 space-y-4">
+  <h2 class="text-2xl font-extrabold">Report an item</h2>
+  <div class="flex gap-2">
+   <button id="kindLost" onclick="setKind('lost')" class="px-4 py-2 rounded-full font-bold bg-rose-500 text-white">Lost</button>
+   <button id="kindFound" onclick="setKind('found')" class="px-4 py-2 rounded-full font-bold bg-slate-200 dark:bg-slate-800">Found</button>
+  </div>
+  <form id="reportForm" class="grid sm:grid-cols-2 gap-3 text-sm">
+   <input name="title" required placeholder="Title e.g. Black Dell laptop" class="px-3 py-2.5 rounded-xl border dark:border-slate-700 dark:bg-slate-950"/>
+   <select name="category" class="px-3 py-2.5 rounded-xl border dark:border-slate-700 dark:bg-slate-950">
+    <option value="other">Other</option><option>laptop</option><option>phone</option><option>wallet</option><option>keys</option><option>book</option><option>earphones</option><option>bottle</option><option>id_card</option><option>bag</option><option>watch</option><option>umbrella</option><option>charger</option><option>glasses</option><option>calculator</option>
+   </select>
+   <textarea name="description" placeholder="Description — colour, brand, marks…" class="px-3 py-2.5 rounded-xl border dark:border-slate-700 dark:bg-slate-950 sm:col-span-2" rows="2"></textarea>
+   <input name="brand" placeholder="Brand (optional)" class="px-3 py-2.5 rounded-xl border dark:border-slate-700 dark:bg-slate-950"/>
+   <input name="color" placeholder="Colour (optional)" class="px-3 py-2.5 rounded-xl border dark:border-slate-700 dark:bg-slate-950"/>
+   <input name="distinctive_marks" placeholder="Public marks e.g. sticker on lid" class="px-3 py-2.5 rounded-xl border dark:border-slate-700 dark:bg-slate-950"/>
+   <input name="secret_details" placeholder="Secret details only you know (comma separated) — used for verification" class="px-3 py-2.5 rounded-xl border dark:border-slate-700 dark:bg-slate-950"/>
+   <input name="location_name" placeholder="Location name e.g. Central Library" class="px-3 py-2.5 rounded-xl border dark:border-slate-700 dark:bg-slate-950"/>
+   <input name="storage_location" id="storageLoc" placeholder="Found: where is it stored now? (Security Desk…)" class="px-3 py-2.5 rounded-xl border dark:border-slate-700 dark:bg-slate-950"/>
+   <input name="reporter_name" placeholder="Your name" class="px-3 py-2.5 rounded-xl border dark:border-slate-700 dark:bg-slate-950"/>
+   <input name="reporter_email" type="email" placeholder="Email (kept private until verified)" class="px-3 py-2.5 rounded-xl border dark:border-slate-700 dark:bg-slate-950"/>
+   <input name="reporter_phone" placeholder="Phone (optional, masked)" class="px-3 py-2.5 rounded-xl border dark:border-slate-700 dark:bg-slate-950"/>
+   <label class="flex items-center gap-2"><input type="checkbox" name="consent" required/> I consent to storing this report</label>
+   <div class="sm:col-span-2"><div class="text-xs text-slate-400 mb-1">Tap the campus map to pin the location (<span id="pinLabel">Library area</span>)</div><div id="map"></div></div>
+   <button class="sm:col-span-2 py-3 rounded-xl bg-slate-900 dark:bg-white dark:text-slate-900 text-white font-bold">Submit — agents will analyse &amp; match</button>
+  </form>
+  <div id="reportResult" class="text-sm"></div>
+ </section>
+
+ <!-- VERIFY CHAT -->
+ <section id="verifySection" class="hidden bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-3xl p-5 space-y-3">
+  <h2 class="text-2xl font-extrabold">Ownership verification <span class="text-sm font-normal text-slate-400">(chat)</span></h2>
+  <div id="chat" class="space-y-2 max-h-96 overflow-auto pr-1"></div>
+ </section>
+
+ <!-- ADMIN -->
+ <section id="admin" class="space-y-3">
+  <h2 class="text-2xl font-extrabold">Security Desk dashboard</h2>
+  <div id="stats" class="grid grid-cols-2 lg:grid-cols-4 gap-3"></div>
+  <div class="grid lg:grid-cols-2 gap-3">
+   <div class="bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-2xl p-4"><h3 class="font-bold mb-2">Pipeline</h3><div id="pipeline" class="text-sm space-y-1"></div></div>
+   <div class="bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-2xl p-4"><h3 class="font-bold mb-2">Hotspots &amp; categories</h3><div id="hotspots" class="text-sm space-y-1"></div></div>
+  </div>
+ </section>
+
+ <!-- TIMELINE -->
+ <section id="timeline" class="space-y-3">
+  <div class="flex items-center gap-2"><h2 class="text-2xl font-extrabold">Agent Activity Timeline</h2><button onclick="loadTimeline()" class="text-xs px-3 py-1 rounded-full bg-slate-200 dark:bg-slate-800">↻ Refresh</button></div>
+  <div id="logs" class="space-y-2"></div>
+ </section>
+</main>
+<footer class="text-center text-xs text-slate-400 py-8">Lost &amp; Found Detective · Contacts &amp; secret details never shown publicly · Mock AI fallback keeps demo alive without API keys</footer>
+<div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 hidden bg-slate-900 text-white px-5 py-3 rounded-full text-sm shadow z-50"></div>
+
+<script>
+const API=''; let kind='lost', pinLat=28.6139, pinLng=77.2090, map, marker, currentVer=null, currentMatch=null;
+const $=id=>document.getElementById(id);
+function toast(m){const t=$('toast');t.textContent=m;t.classList.remove('hidden');setTimeout(()=>t.classList.add('hidden'),3500)}
+function esc(s){return (s||'').toString().replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+async function j(url,opts){const r=await fetch(url,opts);const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.detail||r.statusText);return d}
+
+$('themeBtn').onclick=()=>{document.documentElement.classList.toggle('dark');$('themeBtn').textContent=document.documentElement.classList.contains('dark')?'☀️ Light':'🌙 Dark'};
+function setKind(k){kind=k;
+ $('kindLost').className='px-4 py-2 rounded-full font-bold '+(k==='lost'?'bg-rose-500 text-white':'bg-slate-200 dark:bg-slate-800');
+ $('kindFound').className='px-4 py-2 rounded-full font-bold '+(k==='found'?'bg-emerald-500 text-white':'bg-slate-200 dark:bg-slate-800');
+ $('storageLoc').style.display=k==='found'?'block':'none';}
+
+function initMap(){ map=L.map('map').setView([pinLat,pinLng],14);
+ L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap'}).addTo(map);
+ marker=L.marker([pinLat,pinLng]).addTo(map);
+ map.on('click',e=>{pinLat=e.latlng.lat;pinLng=e.latlng.lng;marker.setLatLng(e.latlng);$('pinLabel').textContent=pinLat.toFixed(4)+', '+pinLng.toFixed(4)});}
+
+async function loadItems(){
+ try{ const d=await j(`/api/items?kind=${$('fKind').value}&q=${encodeURIComponent($('fQ').value)}`);
+  $('count').textContent=d.count+' items'; $('empty').classList.toggle('hidden',d.count>0);
+  $('grid').innerHTML=d.items.map(it=>`
+   <article class="bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-2xl p-4 space-y-2 hover:shadow-lg transition">
+    <div class="flex items-start gap-3"><div class="text-4xl">${esc(it.image_note||'📦')}</div>
+     <div class="min-w-0"><div class="font-bold truncate">${esc(it.title)}</div>
+     <div class="text-xs text-slate-400">${esc(it.category)} · ${esc(it.location_name||'Campus')} · ${esc(it.status)}</div></div>
+     <span class="ml-auto text-[11px] px-2 py-1 rounded-full font-bold ${it.kind==='lost'?'bg-rose-100 text-rose-700':'bg-emerald-100 text-emerald-700'}">${it.kind.toUpperCase()}</span></div>
+    <p class="text-sm text-slate-500 line-clamp-2">${esc(it.description)}</p>
+    <div class="text-xs">👤 ${esc(it.reporter_name||'—')} · ✉️ ${esc(it.reporter_email||'hidden')}</div>
+    <div class="flex gap-2">
+      <button onclick="showMatches('${it.id}')" class="flex-1 py-2 rounded-xl bg-slate-900 dark:bg-white dark:text-slate-900 text-white text-sm font-bold">Find matches</button>
+      ${it.kind==='found'?`<button onclick="claimFound('${it.id}')" class="flex-1 py-2 rounded-xl border text-sm font-bold">Claim / verify</button>`:''}
+    </div></article>`).join('');
+ }catch(e){toast('Load failed: '+e.message)}
+}
+
+async function showMatches(itemId){
+ try{ const d=await j(`/api/items/${itemId}/matches`); const ms=d.matches||[];
+  $('matchSection').classList.remove('hidden');
+  if(!ms.length){$('matchDetail').innerHTML='<div class="bg-white dark:bg-slate-900 rounded-2xl p-5 text-slate-400">No candidates yet — agents keep watching as new items arrive.</div>';}
+  else $('matchDetail').innerHTML=ms.map(m=>{const lost=m.lost||{},found=m.found||{};
+   return `<div class="bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-2xl p-4 mb-3">
+    <div class="grid sm:grid-cols-2 gap-3">
+     <div class="rounded-xl bg-rose-50 dark:bg-rose-950/30 p-3"><div class="text-xs font-bold text-rose-500">LOST</div><div class="text-3xl">${esc(lost.image_note||'📦')}</div><div class="font-bold">${esc(lost.title)}</div><div class="text-xs text-slate-400">${esc(lost.location_name)} · ${esc(lost.color||'')} ${esc(lost.brand||'')}</div><p class="text-sm mt-1">${esc(lost.description)}</p></div>
+     <div class="rounded-xl bg-emerald-50 dark:bg-emerald-950/30 p-3"><div class="text-xs font-bold text-emerald-500">FOUND</div><div class="text-3xl">${esc(found.image_note||'📦')}</div><div class="font-bold">${esc(found.title)}</div><div class="text-xs text-slate-400">${esc(found.location_name)} · stored: ${esc(found.storage_location||'Security Desk')}</div><p class="text-sm mt-1">${esc(found.description)}</p></div>
+    </div>
+    <div class="mt-3"><div class="flex justify-between text-sm font-bold"><span>Confidence</span><span>${Number(m.score).toFixed(0)}/100</span></div>
+     <div class="confbar mt-1"><div style="width:${m.score}%"></div></div>
+     <p class="text-sm mt-2">🤖 <b>Why:</b> ${esc(m.explanation)}</p>
+     <p class="text-[11px] text-slate-400 mt-1">Breakdown: ${esc(JSON.stringify(m.breakdown||{}))}</p>
+     <div class="flex gap-2 mt-3 flex-wrap">
+       <button onclick="startVerify('${m.id||''}')" class="px-4 py-2 rounded-xl bg-emerald-500 text-white font-bold text-sm">Verify ownership</button>
+       <button onclick="scheduleHandover('${m.id||''}')" class="px-4 py-2 rounded-xl border font-bold text-sm">Schedule handover</button>
+     </div></div></div>`}).join('');
+  $('matchSection').scrollIntoView({behavior:'smooth'});
+ }catch(e){toast(e.message)}
+}
+
+async function claimFound(foundId){
+ // find/create match via lost items matching this found item
+ const all=await j('/api/items?kind=lost'); const best=all.items[0];
+ if(!best){toast('No lost reports yet');return}
+ const d=await j(`/api/items/${best.id}/matches`); const m=(d.matches||[]).find(x=>x.found && x.found.id===foundId) || (d.matches||[])[0];
+ if(m && m.id) startVerify(m.id); else { await showMatches(best.id); toast('Pick the matching pair, then Verify'); }
+}
+
+function chatMsg(who,text){const c=$('chat');c.insertAdjacentHTML('beforeend',`<div class="${who==='bot'?'bg-slate-100 dark:bg-slate-800':'bg-emerald-100 dark:bg-emerald-900/40 ml-auto'} max-w-[85%] rounded-2xl px-3 py-2 text-sm">${esc(text)}</div>`);c.scrollTop=c.scrollHeight}
+async function startVerify(matchId){
+ if(!matchId){toast('This match has no saved ID yet — use Demo Mode, or submit a lost report to create matches.');return}
+ $('verifySection').classList.remove('hidden'); $('chat').innerHTML='';
+ chatMsg('bot','Hi! I\'m the VerificationAgent. Answer from memory only — answers are scored privately, never shown to the finder.');
+ try{ const d=await j('/api/verifications/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({match_id:matchId,claimant_name:'Demo Owner',claimant_email:'owner@campus.edu'})});
+  currentVer=d; currentMatch=matchId;
+  d.questions.forEach((q,i)=>{chatMsg('bot',`Q${i+1}: ${q.text}`)});
+  const w=document.createElement('div'); w.className='space-y-2';
+  w.innerHTML=d.questions.map((q,i)=>`<input id="ans${i}" placeholder="Answer Q${i+1}…" class="w-full px-3 py-2 rounded-xl border dark:border-slate-700 dark:bg-slate-950 text-sm"/>`).join('')+
+   `<button id="sendAns" class="px-4 py-2 rounded-xl bg-emerald-500 text-white font-bold text-sm">Submit answers (attempt ${d.attempt}/${d.max_attempts})</button>`;
+  $('chat').appendChild(w);
+  $('sendAns').onclick=submitAnswers;
+  $('verifySection').scrollIntoView({behavior:'smooth'});
+ }catch(e){chatMsg('bot','⚠️ '+e.message)}
+}
+async function submitAnswers(){
+ const answers=currentVer.questions.map((_,i)=>document.getElementById('ans'+i).value);
+ answers.forEach((a,i)=>chatMsg('me',`A${i+1}: ${a}`));
+ try{ const d=await j(`/api/verifications/${currentVer.verification_id}/answer`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({answers})});
+  chatMsg('bot',`${d.message} Score: ${d.score}/100 → ${d.verdict}`);
+  if(d.verdict==='verified'){chatMsg('bot','✅ Verified! Use “Schedule handover” on the match card to get your pickup code.');}
+  loadTimeline(); loadStats();
+ }catch(e){chatMsg('bot','⚠️ '+e.message)}
+}
+async function scheduleHandover(matchId){
+ if(!matchId){toast('Run Demo Mode first to create a verified match with a persistent ID.');return}
+ try{ const d=await j(`/api/recovery/${matchId}/schedule`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pickup_point:'Main Security Desk',slot:'Today 4–6 PM'})});
+  toast(`Handover code ${d.code} — show at ${d.pickup_point} (${d.slot})`); alert(`🎫 Handover code: ${d.code}\n📍 ${d.pickup_point} · ${d.slot}\nQR payload: ${d.qr_payload}`);
+   loadTimeline(); loadStats(); loadItems();
+ }catch(e){ if(/Verification must pass/i.test(e.message)){ toast('Verify ownership first — opening the verification chat 🛡️'); startVerify(matchId); } else toast(e.message); }
+}
+
+$('reportForm').addEventListener('submit',async e=>{
+ e.preventDefault(); const f=new FormData(e.target); const btn=e.target.querySelector('button');
+ btn.textContent='🤖 Agents analysing…'; btn.disabled=true;
+ const secrets=(f.get('secret_details')||'').split(',').map(s=>s.trim()).filter(Boolean);
+ const payload={kind,title:f.get('title'),description:f.get('description'),category:f.get('category'),brand:f.get('brand'),color:f.get('color'),
+  distinctive_marks:f.get('distinctive_marks'),secret_details:secrets,location_name:f.get('location_name'),
+  storage_location:f.get('storage_location'),reporter_name:f.get('reporter_name'),reporter_email:f.get('reporter_email'),
+  reporter_phone:f.get('reporter_phone'),consent:f.get('consent')==='on',lat:pinLat,lng:pinLng,
+  image_note: kind==='lost'?'😢':'📦'};
+ try{ const d=await j('/api/items',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  $('reportResult').innerHTML=`<div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40">✅ <b>${esc(d.item.title)}</b> reported (${esc(d.item.status)}). VisionAgent: ${esc(d.item.category)} · ${esc(d.item.brand||'')} ${esc(d.item.color||'')} ${d.matches.length?`· ${d.matches.length} match(es), best ${d.matches[0].score.toFixed(0)}/100`:'· no match yet — watching…'} <button class="underline font-bold" onclick="showMatches('${d.item.id}')">View matches</button></div>`;
+  loadItems(); loadTimeline(); loadStats();
+ }catch(err){$('reportResult').innerHTML=`<div class="p-3 rounded-xl bg-rose-50 text-rose-700">${esc(err.message)}</div>`}
+ btn.textContent='Submit — agents will analyse & match'; btn.disabled=false;
+});
+
+async function loadStats(){ try{const s=await j('/api/admin/stats');
+ $('stats').innerHTML=[[s.recovery_rate_pct+'%','Recovery rate'],[s.total_items,'Total items'],[s.avg_match_score+'/100','Avg match score'],[s.matches,'Matches found']].map(([v,l])=>
+  `<div class="bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-2xl p-4 text-center"><div class="text-2xl font-black">${v}</div><div class="text-xs text-slate-400">${l}</div></div>`).join('');
+ $('pipeline').innerHTML=Object.entries(s.status_pipeline).map(([k,v])=>`<div class="flex justify-between"><span>${esc(k)}</span><b>${v}</b></div>`).join('')||'—';
+ $('hotspots').innerHTML=`<b>Hotspots:</b> `+s.hotspots.map(h=>`${esc(h.name)} (${h.count})`).join(' · ')+`<br/><b>Most lost:</b> `+s.most_lost_categories.map(c=>`${esc(c[0])} (${c[1]})`).join(' · ');
+}catch(e){}}
+async function loadTimeline(){ try{const d=await j('/api/agent-logs?limit=40');
+ const rows=Array.isArray(d.logs)?d.logs:[];
+ const icon={VisionAgent:'👁️',MatchingAgent:'🧩',VerificationAgent:'🛡️',NotificationAgent:'🔔',RecoveryAgent:'🤝',Orchestrator:'🎛️'};
+ $('logs').innerHTML=rows.length?rows.map(l=>`<div class="flex gap-3 bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-xl px-3 py-2 text-sm"><span>${icon[l.agent]||'🤖'}</span><div><b>${esc(l.agent||'Agent')}</b> <span class="text-slate-400">${esc(l.action||'')} · ${esc((l.at||'').slice(11,19))}</span><div class="text-slate-500">${esc(l.detail||'')}</div></div></div>`).join(''):'<div class="text-slate-400 text-sm bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-xl px-3 py-4">No agent activity yet — report an item or run Demo Mode and the five agents will appear here live.</div>';
+}catch(e){$('logs').innerHTML='<div class="text-slate-400 text-sm bg-white dark:bg-slate-900 border dark:border-slate-800 rounded-xl px-3 py-4">Timeline unavailable right now (API offline?). Retrying automatically…</div>'}}
+
+$('demoBtn').onclick=async()=>{
+ const box=$('demoSteps'); box.classList.remove('hidden'); box.innerHTML='⏳ Running agents end-to-end…';
+ try{ const d=await j('/api/demo/run',{method:'POST'});
+  box.innerHTML='<b>Demo complete ✓</b>'+d.steps.map(s=>`<div>• ${esc(s)}</div>`).join('')+
+   `<div class="pt-2 flex gap-2 flex-wrap"><button class="px-3 py-1.5 rounded-full bg-emerald-500 text-white font-bold" onclick="showMatches('${d.lost_id}')">See the match (${d.score.toFixed(0)}/100)</button><button class="px-3 py-1.5 rounded-full border font-bold" onclick="startVerify('${d.match_id}')">Replay verification chat</button></div>`;
+  loadItems(); loadTimeline(); loadStats();
+ }catch(e){box.innerHTML='⚠️ '+esc(e.message)+' — try “Seed & retry” via POST /api/seed then Demo again.'}
+};
+
+initMap(); setKind('lost'); loadItems(); loadStats(); loadTimeline();
+j('/api/health').then(h=>{if(h.ai_mode==='mock')$('demoBadge').classList.remove('hidden');$('health').textContent=`API online · AI mode: ${h.ai_mode}${h.ai_mode==='mock'?' (sample embeddings — add GEMINI_API_KEY for live Gemini)':''}`}).catch(()=>{$('health').textContent='API offline — start backend on :8000'});
+setInterval(loadTimeline,8000);
+</script>
+</body>
+</html>
